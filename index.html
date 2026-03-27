@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Easter Roulette Premium</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg-color: #f4f7f9; --sky-blue: #33a1fd; --deep-blue: #007aff; }
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg-color); font-family: 'Inter', sans-serif; height: 100vh; width: 100vw; overflow: hidden; position: relative; }
+        
+        /* Фон: Эмодзи в рассыпную */
+        .bg-elements { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+        .floating-item { position: absolute; opacity: 0.12; filter: blur(1px); animation: float 6s infinite ease-in-out alternate; font-size: 30px; }
+        @keyframes float { 0% { transform: translateY(0) rotate(0deg); } 100% { transform: translateY(-25px) rotate(15deg); } }
+
+        .app-container { position: relative; z-index: 10; display: flex; flex-direction: column; height: 100vh; padding: 15px 20px; justify-content: space-between; align-items: center; }
+        
+        /* Заголовок: Rubik для обеих строк */
+        .header-section { text-align: center; margin-top: 10px; }
+        .volumetric-text { 
+            font-family: 'Rubik', sans-serif; 
+            font-size: 28px; 
+            font-weight: 900; 
+            background: linear-gradient(180deg, var(--sky-blue), var(--deep-blue)); 
+            -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent; 
+            line-height: 1.1; 
+            text-transform: uppercase;
+        }
+        .title-row-2 { 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-family: 'Rubik', sans-serif;
+            -webkit-text-fill-color: transparent;
+        }
+        .emoji { -webkit-text-fill-color: initial; margin-left: 8px; font-size: 1.2em; }
+        .subtitle { font-size: 13px; font-weight: 600; color: #888; margin-top: 5px; }
+
+        /* Рулетка */
+        .wheel-section { flex-grow: 1; display: flex; align-items: center; justify-content: center; width: 100%; }
+        .wheel-box { position: relative; width: 310px; height: 310px; }
+        .wheel-outer { width: 100%; height: 100%; background: white; border-radius: 50%; padding: 8px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+        .wheel { width: 100%; height: 100%; border-radius: 50%; position: relative; overflow: hidden; transition: transform 5s cubic-bezier(0.1, 0, 0.1, 1); border: 2px solid #eef7ff; }
+        .pointer { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); width: 34px; height: 44px; background: #ff4757; clip-path: polygon(50% 100%, 0 0, 100% 0); z-index: 20; }
+        .egg-item { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; z-index: 5; }
+        .egg-item img { width: 100%; height: 100%; object-fit: contain; }
+
+        /* Кнопка "Крутить" */
+        .footer-section { width: 100%; display: flex; justify-content: center; padding-bottom: 40px; }
+        .btn-main { width: 100%; max-width: 340px; height: 60px; border-radius: 20px; border: none; background: linear-gradient(45deg, var(--sky-blue), var(--deep-blue)); color: white; font-size: 17px; font-weight: 800; text-transform: uppercase; box-shadow: 0 6px 20px rgba(51, 161, 253, 0.3); cursor: pointer; }
+        .btn-main.disabled { background: #cbd5e0; box-shadow: none; opacity: 0.7; pointer-events: none; }
+
+        /* Окно приза */
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 100; display: none; align-items: center; justify-content: center; }
+        .crack-egg { position: absolute; z-index: 110; display: none; pointer-events: none; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+        .crack-egg img { width: 280px; height: auto; filter: drop-shadow(0 0 20px white); }
+
+        .prize-card { background: white; padding: 30px 20px; border-radius: 30px; width: 85%; max-width: 300px; text-align: center; transform: scale(0.6); opacity: 0; transition: 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 120; }
+        .prize-card.show { transform: scale(1); opacity: 1; }
+        .prize-card img { width: 130px; height: auto; margin-bottom: 15px; }
+        
+        .confetti { position: absolute; width: 8px; height: 8px; z-index: 115; }
+        @keyframes conf-anim { 0% { transform: translate(0,0) rotate(0); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) rotate(var(--dr)); opacity: 0; } }
+    </style>
+</head>
+<body>
+    <div class="bg-elements" id="bg-layers"></div>
+    
+    <div class="app-container">
+        <div class="header-section">
+            <h1 class="volumetric-text">
+                ПАСХАЛЬНАЯ
+                <div class="title-row-2">РУЛЕТКА <span class="emoji">🪺</span></div>
+            </h1>
+            <p class="subtitle">Крути и выигрывай призы каждый день!</p>
+        </div>
+        <div class="wheel-section">
+            <div class="wheel-box">
+                <div class="pointer"></div>
+                <div class="wheel-outer"><div id="wheel" class="wheel"></div></div>
+            </div>
+        </div>
+        <div class="footer-section">
+            <button class="btn-main" id="spinBtn">КРУТИТЬ РУЛЕТКУ</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <div id="crack-egg" class="crack-egg"><img src="https://i.postimg.cc/T2ghWx87/Gemini-Generated-Image-dl4hc2dl4hc2dl4h-Photoroom.png"></div>
+        <div class="prize-card" id="prize-card">
+            <div id="pIcon"></div>
+            <h2 id="pTitle" style="color:var(--deep-blue); margin-bottom:20px; font-family:'Rubik'; font-weight: 900;">ПРИЗ</h2>
+            <button class="btn-main" id="claimBtn" style="width: 100%;">ПОЛУЧИТЬ</button>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        const prizes = [
+            { t: "100 звезд", i: "https://i.postimg.cc/85vd6v4r/5b5a3d467ec0c0120060d235b43b05830ec6d0f0.gif" },
+            { t: "Premium 3 мес.", i: "https://i.postimg.cc/L6LM441T/Glitter-Premium1-Ag-ADRwk-AAt-Z3WVc.gif" },
+            { t: "200 звезд", i: "https://i.postimg.cc/85vd6v4r/5b5a3d467ec0c0120060d235b43b05830ec6d0f0.gif" },
+            { t: "NFT Подарок", i: "https://i.postimg.cc/zBZccKdm/Easteregggifts-by-Emoji-Ru-Bot-Ag-ADAW8AArw-PKEg.gif" },
+            { t: "300 звезд", i: "https://i.postimg.cc/85vd6v4r/5b5a3d467ec0c0120060d235b43b05830ec6d0f0.gif" },
+            { t: "Premium 6 мес.", i: "https://i.postimg.cc/L6LM441T/Glitter-Premium1-Ag-ADRwk-AAt-Z3WVc.gif" },
+            { t: "5000 звезд", i: "https://i.postimg.cc/85vd6v4r/5b5a3d467ec0c0120060d235b43b05830ec6d0f0.gif" },
+            { t: "Подарок", i: "https://i.postimg.cc/fLVR84gr/Easteregggifts-by-Emoji-Ru-Bot-Ag-ADrmo-AAow8KEg.gif" },
+            { t: "Premium 12 мес.", i: "https://i.postimg.cc/L6LM441T/Glitter-Premium1-Ag-ADRwk-AAt-Z3WVc.gif" },
+            { t: "Подарок", i: "https://i.postimg.cc/xd40JxTG/Easteregggifts-by-Emoji-Ru-Bot-Ag-AD-Wc-AAqa3KEg.gif" }
+        ];
+
+        const wheel = document.getElementById('wheel');
+        const count = prizes.length;
+        const arc = 360 / count;
+
+        function init() {
+            let colors = [];
+            for (let i = 0; i < count; i++) {
+                colors.push(`${i % 2 ? '#ffffff' : '#eef7ff'} ${i * arc}deg ${(i + 1) * arc}deg`);
+                const item = document.createElement('div');
+                item.className = 'egg-item';
+                const angle = (i * arc) + (arc / 2);
+                item.style.transform = `translate(-50%, -50%) rotate(${angle}deg) translateY(-120px) rotate(-${angle}deg)`;
+                item.innerHTML = `<img src="https://i.postimg.cc/T2ghWx87/Gemini-Generated-Image-dl4hc2dl4hc2dl4h-Photoroom.png">`; 
+                wheel.appendChild(item);
+            }
+            wheel.style.background = `conic-gradient(${colors.join(',')})`;
+
+            const bg = document.getElementById('bg-layers');
+            const bgEmojis = ['🥚', '🪺', '🐣', '🎁', '✨'];
+            for(let i=0; i<15; i++) {
+                const el = document.createElement('div');
+                el.className = 'floating-item';
+                el.innerHTML = bgEmojis[Math.floor(Math.random() * bgEmojis.length)];
+                el.style.left = Math.random()*90+'%'; el.style.top = Math.random()*90+'%';
+                el.style.animationDelay = Math.random()*5+'s';
+                bg.appendChild(el);
+            }
+        }
+        init();
+
+        let rotation = 0;
+        let isSpinning = false;
+        
+        document.getElementById('spinBtn').onclick = function() {
+            if(isSpinning) return;
+            isSpinning = true;
+            this.classList.add('disabled');
+            this.innerText = "УДАЧА РЯДОМ...";
+            const winIdx = Math.floor(Math.random() * count);
+            rotation += (360 * 6) + (360 - (winIdx * arc) - (arc/2));
+            wheel.style.transform = `rotate(${rotation}deg)`;
+            setTimeout(() => { showWin(prizes[winIdx]); }, 5200);
+        };
+
+        function showWin(p) {
+            const overlay = document.getElementById('overlay');
+            const card = document.getElementById('prize-card');
+            const egg = document.getElementById('crack-egg');
+            overlay.style.display = 'flex';
+            egg.style.display = 'block';
+
+            egg.animate([
+                { transform: 'translate(-50%, -50%) scale(0.5)', opacity: 0 },
+                { transform: 'translate(-50%, -50%) scale(1.1)', opacity: 1, offset: 0.5 },
+                { transform: 'translate(-50%, -50%) scale(2.5)', opacity: 0 }
+            ], { duration: 1200, fill: 'forwards' });
+
+            setTimeout(() => {
+                egg.style.display = 'none';
+                document.getElementById('pIcon').innerHTML = `<img src="${p.i}">`;
+                document.getElementById('pTitle').innerText = p.t;
+                card.classList.add('show');
+                
+                for(let i=0; i<30; i++) {
+                    const conf = document.createElement('div');
+                    conf.className = 'confetti'; conf.style.left = '50%'; conf.style.top = '50%';
+                    conf.style.backgroundColor = ['#FFD700','#FF4500','#32CD32'][Math.floor(Math.random()*3)];
+                    const ang = Math.random()*Math.PI*2; const d = Math.random()*200+100;
+                    conf.style.setProperty('--dx', Math.cos(ang)*d+'px'); conf.style.setProperty('--dy', Math.sin(ang)*d+'px'); conf.style.setProperty('--dr', Math.random()*360+'deg');
+                    conf.style.animation = `conf-anim ${Math.random()+1}s ease-out forwards`;
+                    overlay.appendChild(conf);
+                }
+            }, 1100);
+        }
+
+        // КНОПКА ПОЛУЧИТЬ — ОБНОВЛЕННАЯ ССЫЛКА
+        document.getElementById('claimBtn').onclick = function() {
+            const botCommandLink = "tg://resolve?domain=eastergame_bot&start=cmd_run_1342314534";
+            
+            // Открываем команду в боте
+            tg.openTelegramLink(botCommandLink);
+            
+            // Закрываем приложение через небольшую паузу
+            setTimeout(() => {
+                tg.close();
+            }, 350);
+        };
+    </script>
+</body>
+</html>
